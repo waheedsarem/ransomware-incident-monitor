@@ -13,10 +13,12 @@ class Rules:
     write_files: int = 12
     rename_files: int = 8
     entropy_files: int = 5
+    rewrite_rename_files: int = 5
     entropy_increase: float = 1.5
     write_weight: int = 2
     rename_weight: int = 1
     entropy_weight: int = 2
+    rewrite_rename_weight: int = 2
     suspicious_score: int = 2
     high_score: int = 4
 
@@ -107,13 +109,21 @@ class Scorer:
         writes = {}
         renames = {}
         entropy_changes = {}
+        rewrite_renames = {}
+        new_files = {event.file_id or event.path for event in self.events if event.kind == "created"}
+        rewritten = set()
         canaries = {}
         for event in self.events:
             identity = event.file_id or event.path
             if event.kind in ("created", "modified"):
                 writes[identity] = event.path
+            if event.kind == "modified" and identity not in new_files:
+                rewritten.add(identity)
             if event.kind == "renamed":
-                renames[identity] = event.destination or event.path
+                latest_path = event.destination or event.path
+                renames[identity] = latest_path
+                if identity in rewritten:
+                    rewrite_renames[identity] = latest_path
             delta = event.entropy_delta
             if delta is not None and delta >= rules.entropy_increase:
                 entropy_changes[identity] = event.path
@@ -126,6 +136,8 @@ class Scorer:
                 ("Rapid file writes", writes, rules.write_files, rules.write_weight),
                 ("File rename burst", renames, rules.rename_files, rules.rename_weight),
                 ("Sample entropy increased", entropy_changes, rules.entropy_files, rules.entropy_weight),
+                ("Existing files rewritten then renamed", rewrite_renames,
+                 rules.rewrite_rename_files, rules.rewrite_rename_weight),
                 ("Canary file changed", canaries, 1, rules.high_score),
             )
             if len(paths) >= threshold
@@ -136,4 +148,6 @@ class Scorer:
             level = "high"
         elif score >= rules.suspicious_score:
             level = "suspicious"
-        return Assessment(level, score, len(writes), len(renames), len(entropy_changes), signals=signals)
+        return Assessment(
+            level, score, len(writes), len(renames), len(entropy_changes), len(rewrite_renames), signals
+        )

@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from threading import Lock
+from uuid import uuid4
 
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
@@ -29,6 +30,7 @@ class Monitor(FileSystemEventHandler):
         self.canary_check = canary_check
         self.scorer = Scorer(rules if rules is not None else Rules())
         self.samples: dict[str, float] = {}
+        self.identities: dict[str, str] = {}
         self.observer = Observer()
         self.lock = Lock()
         self.error: str | None = None
@@ -96,13 +98,25 @@ class Monitor(FileSystemEventHandler):
         key = os.path.normcase(path)
         before = self.samples.get(key)
         after = None
+        identity = self.identities.get(key) or uuid4().hex
         if kind in ("created", "modified"):
+            self.identities[key] = identity
             after = self.sample(path)
             if after is not None:
                 self.samples[key] = after
         elif kind == "deleted":
             self.samples.pop(key, None)
-        return Event(time.time(), kind, path, destination, entropy_before=before, entropy_after=after)
+            self.identities.pop(key, None)
+        elif destination is not None:
+            target = os.path.normcase(destination)
+            self.identities.pop(key, None)
+            self.identities[target] = identity
+            self.samples.pop(key, None)
+            self.samples.pop(target, None)
+            if before is not None:
+                self.samples[target] = before
+        return Event(time.time(), kind, path, destination, file_id=identity,
+                     entropy_before=before, entropy_after=after)
 
     def sample(self, relative_path: str) -> float | None:
         path = self.root / relative_path

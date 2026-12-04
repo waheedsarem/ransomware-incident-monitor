@@ -4,6 +4,20 @@ from detector.scoring import CanaryEvidence, Event, Rules, Scorer, shannon_entro
 
 
 class ScoringTests(unittest.TestCase):
+    def test_rewrite_sequence_distinguishes_backup_from_existing_files(self):
+        for write_kind, expected in (("created", 3), ("modified", 5)):
+            with self.subTest(write_kind=write_kind):
+                scorer = Scorer(Rules(write_files=2, rename_files=2, rewrite_rename_files=2))
+                for index in range(2):
+                    name = f"{index}.txt"
+                    identity = str(index)
+                    scorer.add(Event(1, write_kind, name, file_id=identity))
+                    scorer.add(Event(2, "modified", name, file_id=identity))
+                    scorer.add(Event(3, "renamed", name, f"{index}.bak", file_id=identity))
+                    scorer.add(Event(4, "renamed", f"{index}.bak", f"{index}.old", file_id=identity))
+                assessment = scorer.assess(4)
+                self.assertEqual((assessment.renames, assessment.score), (2, expected))
+
     def test_entropy_references_and_missing_baseline(self):
         self.assertEqual(shannon_entropy(b""), 0)
         self.assertEqual(shannon_entropy(b"A" * 4096), 0)

@@ -30,10 +30,12 @@ class MonitorTests(unittest.TestCase):
             ) as monitor:
                 source = root / "sample.txt"
                 source.write_text("example", encoding="utf-8")
-                self.await_event(records, "created")
+                created = self.await_event(records, "created")
                 source.rename(root / "renamed.txt")
                 event = self.await_event(records, "renamed")
                 self.assertEqual((event.path, event.destination), ("sample.txt", "renamed.txt"))
+                self.assertIsNotNone(created.file_id)
+                self.assertEqual(created.file_id, event.file_id)
                 self.assertEqual(event.canary.path, "sample.txt")
                 self.assertTrue(monitor.healthy)
 
