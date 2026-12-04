@@ -1,0 +1,9 @@
+{
+  "window_seconds": 5.0,
+  "write_files": 12,
+  "rename_files": 8,
+  "write_weight": 2,
+  "rename_weight": 1,
+  "suspicious_score": 2,
+  "high_score": 4
+}

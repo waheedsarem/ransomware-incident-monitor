@@ -10,20 +10,21 @@ from threading import Lock
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
 
-from .scoring import Assessment, CanaryEvidence, Event
+from .scoring import Assessment, CanaryEvidence, Event, Rules, Scorer
 
 RecordHandler = Callable[[Event, Assessment], None]
 CanaryChecker = Callable[[Event], CanaryEvidence | None]
 
 
 class Monitor(FileSystemEventHandler):
-    def __init__(self, root: Path, *, on_record: RecordHandler | None = None,
+    def __init__(self, root: Path, *, rules: Rules | None = None, on_record: RecordHandler | None = None,
                  canary_check: CanaryChecker | None = None):
         self.root = root.resolve(strict=True)
         if not self.root.is_dir():
             raise ValueError("The watched path must be a directory.")
         self.on_record = on_record
         self.canary_check = canary_check
+        self.scorer = Scorer(rules if rules is not None else Rules())
         self.observer = Observer()
         self.lock = Lock()
         self.error: str | None = None
@@ -43,7 +44,7 @@ class Monitor(FileSystemEventHandler):
 
     def status(self) -> Assessment:
         with self.lock:
-            return Assessment()
+            return self.scorer.assess(time.time())
 
     def relative_path(self, raw: str) -> str | None:
         if not raw:
@@ -86,4 +87,5 @@ class Monitor(FileSystemEventHandler):
         return Event(time.time(), kind, path, destination)
 
     def assess_event(self, event: Event) -> Assessment:
-        return Assessment()
+        self.scorer.add(event)
+        return self.scorer.assess(event.timestamp)
