@@ -1,6 +1,8 @@
 """Observe files inside one selected directory."""
 
 import logging
+import os
+import stat
 import time
 from collections.abc import Callable
 from dataclasses import replace
@@ -10,10 +12,11 @@ from threading import Lock
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
 
-from .scoring import Assessment, CanaryEvidence, Event, Rules, Scorer
+from .scoring import Assessment, CanaryEvidence, Event, Rules, Scorer, shannon_entropy
 
 RecordHandler = Callable[[Event, Assessment], None]
 CanaryChecker = Callable[[Event], CanaryEvidence | None]
+SAMPLE_BYTES = 4096
 
 
 class Monitor(FileSystemEventHandler):
@@ -25,11 +28,17 @@ class Monitor(FileSystemEventHandler):
         self.on_record = on_record
         self.canary_check = canary_check
         self.scorer = Scorer(rules if rules is not None else Rules())
+        self.samples: dict[str, float] = {}
         self.observer = Observer()
         self.lock = Lock()
         self.error: str | None = None
 
     def __enter__(self):
+        for folder, _, filenames in os.walk(self.root):
+            for filename in filenames:
+                path = self.relative_path(str(Path(folder, filename)))
+                if path is not None and (entropy := self.sample(path)) is not None:
+                    self.samples[os.path.normcase(path)] = entropy
         self.observer.schedule(self, str(self.root), recursive=True)
         self.observer.start()
         return self
@@ -84,7 +93,28 @@ class Monitor(FileSystemEventHandler):
                 logging.exception("Could not handle file event")
 
     def make_event(self, kind: str, path: str, destination: str | None) -> Event:
-        return Event(time.time(), kind, path, destination)
+        key = os.path.normcase(path)
+        before = self.samples.get(key)
+        after = None
+        if kind in ("created", "modified"):
+            after = self.sample(path)
+            if after is not None:
+                self.samples[key] = after
+        elif kind == "deleted":
+            self.samples.pop(key, None)
+        return Event(time.time(), kind, path, destination, entropy_before=before, entropy_after=after)
+
+    def sample(self, relative_path: str) -> float | None:
+        path = self.root / relative_path
+        try:
+            if not path.resolve(strict=True).is_relative_to(self.root):
+                return None
+            if not stat.S_ISREG(path.lstat().st_mode):
+                return None
+            with path.open("rb") as stream:
+                return shannon_entropy(stream.read(SAMPLE_BYTES))
+        except (OSError, RuntimeError):
+            return None
 
     def assess_event(self, event: Event) -> Assessment:
         self.scorer.add(event)

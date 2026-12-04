@@ -2,7 +2,7 @@
 
 import json
 import math
-from collections import deque
+from collections import Counter, deque
 from dataclasses import dataclass, fields
 from pathlib import Path
 
@@ -12,8 +12,11 @@ class Rules:
     window_seconds: float = 5.0
     write_files: int = 12
     rename_files: int = 8
+    entropy_files: int = 5
+    entropy_increase: float = 1.5
     write_weight: int = 2
     rename_weight: int = 1
+    entropy_weight: int = 2
     suspicious_score: int = 2
     high_score: int = 4
 
@@ -25,6 +28,8 @@ class Rules:
                 raise ValueError(f"{field.name} must be positive and finite with the correct numeric type.")
         if self.high_score <= self.suspicious_score:
             raise ValueError("high_score must exceed suspicious_score.")
+        if self.entropy_increase > 8:
+            raise ValueError("entropy_increase must be at most 8 bits per byte.")
 
     @classmethod
     def load(cls, path: Path | None = None):
@@ -52,6 +57,19 @@ class Event:
     entropy_before: float | None = None
     entropy_after: float | None = None
     canary: CanaryEvidence | None = None
+
+    @property
+    def entropy_delta(self) -> float | None:
+        if self.entropy_before is None or self.entropy_after is None:
+            return None
+        return self.entropy_after - self.entropy_before
+
+
+def shannon_entropy(sample: bytes) -> float:
+    if not sample:
+        return 0.0
+    probabilities = (count / len(sample) for count in Counter(sample).values())
+    return -sum(probability * math.log2(probability) for probability in probabilities)
 
 
 @dataclass(frozen=True)
@@ -88,6 +106,7 @@ class Scorer:
             self.events.popleft()
         writes = {}
         renames = {}
+        entropy_changes = {}
         canaries = {}
         for event in self.events:
             identity = event.file_id or event.path
@@ -95,6 +114,9 @@ class Scorer:
                 writes[identity] = event.path
             if event.kind == "renamed":
                 renames[identity] = event.destination or event.path
+            delta = event.entropy_delta
+            if delta is not None and delta >= rules.entropy_increase:
+                entropy_changes[identity] = event.path
             if event.canary is not None:
                 canaries[event.canary.path] = event.canary.path
 
@@ -103,6 +125,7 @@ class Scorer:
             for label, paths, threshold, weight in (
                 ("Rapid file writes", writes, rules.write_files, rules.write_weight),
                 ("File rename burst", renames, rules.rename_files, rules.rename_weight),
+                ("Sample entropy increased", entropy_changes, rules.entropy_files, rules.entropy_weight),
                 ("Canary file changed", canaries, 1, rules.high_score),
             )
             if len(paths) >= threshold
@@ -113,4 +136,4 @@ class Scorer:
             level = "high"
         elif score >= rules.suspicious_score:
             level = "suspicious"
-        return Assessment(level, score, len(writes), len(renames), signals=signals)
+        return Assessment(level, score, len(writes), len(renames), len(entropy_changes), signals=signals)

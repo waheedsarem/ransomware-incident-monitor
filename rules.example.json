@@ -2,8 +2,11 @@
   "window_seconds": 5.0,
   "write_files": 12,
   "rename_files": 8,
+  "entropy_files": 5,
+  "entropy_increase": 1.5,
   "write_weight": 2,
   "rename_weight": 1,
+  "entropy_weight": 2,
   "suspicious_score": 2,
   "high_score": 4
 }

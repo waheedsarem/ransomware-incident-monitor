@@ -9,6 +9,17 @@ from detector.scoring import CanaryEvidence
 
 
 class MonitorTests(unittest.TestCase):
+    def test_samples_file_before_and_after_live_write(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            sample = root / "sample.bin"
+            sample.write_bytes(b"A" * 4096)
+            records = Queue()
+            with Monitor(root, on_record=lambda event, assessment: records.put(event)):
+                sample.write_bytes(bytes(range(256)) * 16)
+                event = self.await_event(records, "modified")
+                self.assertAlmostEqual(event.entropy_delta, 8)
+
     def test_observes_file_operations_and_calls_hooks(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
