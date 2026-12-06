@@ -89,3 +89,16 @@ class History:
         for alert in alerts:
             alert["signals"] = json.loads(alert["signals"])
         return alerts
+
+    def recent_activity(self, timestamp: float) -> list[dict]:
+        last_bucket = int(timestamp) // 2 * 2
+        buckets = {start: dict(timestamp=start, writes=0, renames=0, deletes=0)
+                   for start in range(last_bucket - 58, last_bucket + 1, 2)}
+        series = {"created": "writes", "modified": "writes", "renamed": "renames", "deleted": "deletes"}
+        with self.connect() as db:
+            for row in db.execute("""
+                SELECT CAST(timestamp / 2 AS INTEGER) * 2 AS bucket, kind, COUNT(*) AS count
+                FROM events WHERE timestamp >= ? AND timestamp <= ? GROUP BY bucket, kind
+            """, (last_bucket - 58, timestamp)):
+                buckets[row["bucket"]][series[row["kind"]]] += row["count"]
+        return list(buckets.values())

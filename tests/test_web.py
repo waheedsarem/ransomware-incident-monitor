@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from time import monotonic, sleep
 
 from detector.monitor import Monitor
 from detector.scoring import Assessment, Event, Signal
@@ -42,3 +43,17 @@ class DashboardTests(unittest.TestCase):
     def test_status_is_read_only_and_reports_inactive_monitor(self):
         self.assertFalse(self.client.get("/api/status").json["healthy"])
         self.assertEqual(self.client.post("/api/status").status_code, 405)
+
+    def test_activity_and_event_history_update_after_a_real_file_change(self):
+        with self.monitor:
+            self.assertFalse(self.client.get("/api/status").json["events"])
+            (self.watched / "draft & notes.txt").write_text("disposable", encoding="utf-8")
+            deadline = monotonic() + 4
+            while monotonic() < deadline:
+                status = self.client.get("/api/status").json
+                if status["events"]:
+                    break
+                sleep(0.05)
+        self.assertIn("draft & notes.txt", [event["path"] for event in status["events"]])
+        self.assertEqual(len(status["activity"]), 30)
+        self.assertGreater(sum(bucket["writes"] for bucket in status["activity"]), 0)

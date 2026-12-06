@@ -1,6 +1,7 @@
 """Read-only dashboard for a running monitor and its SQLite history."""
 
 from dataclasses import asdict
+from time import time
 
 from flask import Flask, jsonify, render_template
 
@@ -27,7 +28,7 @@ def create_app(monitor: Monitor, history: History) -> Flask:
         return jsonify(
             watched=str(monitor.root), healthy=monitor.healthy, error=monitor.error,
             assessment=asdict(monitor.status()), events=history.recent_events(),
-            alerts=history.recent_alerts(),
+            alerts=history.recent_alerts(), activity=history.recent_activity(time()),
         )
 
     return app
