@@ -9,6 +9,7 @@ from pathlib import Path
 from statistics import median
 from time import monotonic, sleep
 
+from .benign_workloads import ADDITIONAL_BENIGN, prepared_benign_workload
 from .canary import CanaryChecker
 from .demo import prepared_workload
 from .monitor import Monitor
@@ -16,6 +17,7 @@ from .scoring import Assessment, Event, Rules
 
 CLASSROOM = ("normal", "backup", "rename-burst", "entropy-burst")
 COMPARISON = ("backup", "decoy-edit", "entropy-burst")
+BENIGN = ("backup", *ADDITIONAL_BENIGN)
 POSITIVE_WORKLOADS = {"rename-burst", "entropy-burst", "decoy-edit"}
 CALLBACK_GRACE_SECONDS = 1.0
 
@@ -40,7 +42,8 @@ class Result:
 @contextmanager
 def _fixtures(scenario: str):
     demo = "normal" if scenario == "decoy-edit" else scenario
-    with prepared_workload(demo) as (directory, workload):
+    fixtures = prepared_benign_workload(scenario) if scenario in ADDITIONAL_BENIGN else prepared_workload(demo)
+    with fixtures as (directory, workload):
         if scenario == "decoy-edit":
             decoy = "note.txt"
         else:
@@ -96,13 +99,17 @@ def summarize(results: list[Result]) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--compare-canary", action="store_true", help="Run a matched comparison with the canary off and on")
+    suite = parser.add_mutually_exclusive_group()
+    suite.add_argument("--compare-canary", action="store_true", help="Run a matched comparison with the canary off and on")
+    suite.add_argument("--benign", action="store_true", help="Run backup, archive extraction, and repeated build output")
     parser.add_argument("--repeats", type=int, default=3, help="Runs per workload and mode (default: 3)")
     parser.add_argument("--rules", type=Path, help="Optional JSON rules used for every run")
     args = parser.parse_args()
     if args.repeats < 1:
         parser.error("--repeats must be at least 1.")
     scenarios = COMPARISON if args.compare_canary else CLASSROOM
+    if args.benign:
+        scenarios = BENIGN
     results = {mode: [] for mode in ((False, True) if args.compare_canary else (False,))}
     try:
         rules = Rules.load(args.rules)

@@ -5,6 +5,7 @@ Run from the project folder after installing `requirements.txt` into the project
 ```powershell
 .\.venv\Scripts\python.exe -m detector.evaluate --repeats 3
 .\.venv\Scripts\python.exe -m detector.evaluate --compare-canary --repeats 3
+.\.venv\Scripts\python.exe -m detector.evaluate --benign --repeats 3
 ```
 
 Each JSON line describes one run or a mode summary. Run records include the ground-truth label (`expected_high`), peak score, rules and files at the peak, first High latency, and outcome. Pass `--rules` to evaluate a different rules file across every run.
@@ -35,3 +36,19 @@ The classroom runs yielded 6 detections, 6 correct benign outcomes, 0 misses, an
 | `entropy-burst` | Positive entropy changes with an untouched decoy | 3/3 (4) | 3/3 (4) | 20.248 / 21.308 ms |
 
 Canary off yielded 3 detections, 3 misses, 3 correct benign outcomes, and 0 false alarms for 66.7% accuracy. Canary on yielded 6 detections, 0 misses, 3 correct benign outcomes, and 0 false alarms for 100% accuracy. All three misses came from the decoy edit. In the enabled runs, `Canary file changed` was the only rule for the decoy edit and contributed all 4 points.
+
+## Additional benign workloads
+
+These runs used the same host and default rules, with canary monitoring off. Each row uses three independently created fixture directories.
+
+| Workload | Benign activity | High runs | Peak score | Rules at peak |
+| --- | --- | ---: | ---: | --- |
+| `backup` | Stage and rename 12 new copies | 0/3 | 3 | Rapid file writes (+2), File rename burst (+1) |
+| `archive-extraction` | Extract 12 generated text handouts from a ZIP | 0/3 | 2 | Rapid file writes (+2) |
+| `build-output` | Compile generated Python source in two passes and write 12 serialized bytecode files per pass over disposable zero-filled artifacts | 3/3 | 4 | Rapid file writes (+2), Sample entropy increased (+2) |
+
+The benign suite had 3 false alarms in 9 runs (33.3%), all from `build-output`. The first High callbacks arrived at 28.735, 30.721, and 24.953 ms from workload start. Replacing zero-filled artifacts with compiled output raised sampled entropy on enough files to combine with the rapid-write rule.
+
+## Limits of the comparison
+
+The results cover three repeats per workload and mode, a single host, and small generated files chosen to exercise the rules. The rewrite and entropy timings include the specific pacing and I/O of these fixtures. Windows event delivery, file sizes, directory layout, and unrelated activity can change those timings and which events fall within the same window. The sample is too small and controlled to estimate real-world accuracy or false-alarm rates. Use ordinary activity from the intended folder when calibrating thresholds.
