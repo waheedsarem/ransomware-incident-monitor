@@ -66,7 +66,8 @@ def main() -> None:
         try:
             server = make_server(HOST, args.port, app, threaded=True)
         except (OSError, SystemExit):
-            parser.error(f"Could not listen on {HOST}:{args.port}. If the port is busy, use --port 5051.")
+            alternative = 5050 if args.port == 5051 else 5051
+            parser.error(f"Could not listen on {HOST}:{args.port}. If the port is busy, use --port {alternative}.")
         with server:
             history.close_previous_session()
             with monitor, track_quiet_periods(monitor, history, rules.window_seconds):

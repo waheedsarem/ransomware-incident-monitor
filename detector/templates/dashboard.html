@@ -14,7 +14,11 @@
         <h1>Ransomware Incident Monitor</h1>
         <p>Watching <code>{{ watched }}</code></p>
       </div>
-      <p id="connection" class="connection" role="status">Connecting to monitor…</p>
+      <div class="connection-info">
+        <p id="connection" class="connection" role="status" tabindex="-1">Connecting to monitor…</p>
+        <p id="last-update" class="last-update"></p>
+        <button id="status-retry" type="button" hidden>Retry connection</button>
+      </div>
     </header>
     <noscript><p>Enable JavaScript to see live updates.</p></noscript>
     <section class="metrics" aria-label="Current assessment">
@@ -37,9 +41,16 @@
       <p id="activity-empty" hidden>No events in the last minute.</p>
     </section>
     <section class="panel incidents" aria-labelledby="incidents-title">
-      <h2 id="incidents-title">Incidents</h2>
+      <h2 id="incidents-title" tabindex="-1">Incidents</h2>
       <div id="incident-list"><p>Waiting for incident history…</p></div>
-      <div id="incident-detail" hidden></div>
+      <div id="incident-detail" hidden>
+        <div class="incident-tools">
+          <p id="incident-message" role="status"></p>
+          <button id="incident-retry" type="button" hidden>Retry incident</button>
+          <button id="incident-close" type="button">Close details</button>
+        </div>
+        <div id="incident-content"></div>
+      </div>
     </section>
     <div class="history-grid">
       <section class="panel" aria-labelledby="events-title">

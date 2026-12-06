@@ -22,6 +22,9 @@ p, .metrics span, .graph-labels, .legend, th { color: var(--muted); }
 header p { margin-top: .5rem; }
 code, td, li { overflow-wrap: anywhere; }
 .connection { border: 1px solid currentColor; border-radius: 2rem; padding: .25rem .75rem; }
+.connection-info { max-width: 100%; }
+.connection-info button { margin-top: .3rem; }
+.last-update { font-size: .85rem; }
 .connection[data-state="live"], [data-risk="normal"] { color: var(--mint); }
 .connection[data-state="offline"], [data-risk="suspicious"] { color: var(--amber); }
 [data-risk="high"] { color: var(--rose); }
@@ -50,9 +53,13 @@ td:first-child { white-space: nowrap; }
 .incident-picker { display: flex; flex-wrap: wrap; gap: .5rem; }
 button { font: inherit; color: inherit; padding: .45rem .65rem; border: 1px solid var(--line); border-radius: .35rem; background: #111821; cursor: pointer; }
 button:hover { border-color: var(--muted); }
+button[aria-pressed="true"] { border-color: var(--mint); }
+button:disabled { opacity: .6; cursor: wait; }
 button:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
 #incident-detail { padding-top: .8rem; margin-top: .8rem; border-top: 1px solid var(--line); }
 #incident-detail details { padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.incident-tools { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.incident-tools p { margin-right: auto; }
 summary { cursor: pointer; overflow-wrap: anywhere; }
 
 @media (max-width: 48rem) {

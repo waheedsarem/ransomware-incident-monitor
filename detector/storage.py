@@ -97,10 +97,14 @@ class History:
                 db.execute("UPDATE incidents SET closed_at = ? WHERE id = ?", (event.timestamp, active["id"]))
             return False
         if active is None:
+            last_incident_end = db.execute("""
+                SELECT last_event_id FROM incidents ORDER BY id DESC LIMIT 1
+            """).fetchone()
+            after_id = max(self.previous_session_end, last_incident_end[0] if last_incident_end else 0)
             first = db.execute("""
                 SELECT id, timestamp FROM events WHERE timestamp > ? AND id > ?
                 ORDER BY id LIMIT 1
-            """, (window_start, self.previous_session_end)).fetchone()
+            """, (window_start, after_id)).fetchone()
             db.execute("""
                 INSERT INTO incidents (started_at, first_event_id, last_event_id, last_event_at,
                                        peak_level, peak_score, signals) VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -170,7 +174,8 @@ class History:
 
     @staticmethod
     def incident_dict(row: sqlite3.Row) -> dict:
-        return {key: row[key] for key in ("id", "started_at", "closed_at", "peak_level", "peak_score")}
+        return {key: row[key] for key in ("id", "started_at", "closed_at", "peak_level", "peak_score",
+                                          "last_event_id")}
 
     def recent_incidents(self, limit: int = 10) -> list[dict]:
         with self.connect() as db:
