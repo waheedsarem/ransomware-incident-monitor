@@ -25,7 +25,7 @@ try {
     Write-Host 'Open the dashboard in your browser. These examples assume the default scoring rules.'
     foreach ($scenario in $scenarios.Keys) {
         Write-Host $scenarios[$scenario]
-        [void](Read-Host 'Wait for Current risk to return to Normal and any incident to close, then press Enter')
+        [void](Read-Host 'Wait for Score to reach 0 and any incident to close, then press Enter')
         & $python -m detector.demo $scenario @options
         if ($LASTEXITCODE -ne 0) {
             throw "The $scenario scenario exited with code $LASTEXITCODE."
