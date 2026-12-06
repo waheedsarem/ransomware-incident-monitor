@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ransomware Incident Monitor</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+  <script defer src="{{ url_for('static', filename='dashboard.js') }}"></script>
+</head>
+<body>
+  <main data-status-url="{{ url_for('status') }}" data-incident-url="{{ url_for('incident', incident_id=0) }}">
+    <header>
+      <div>
+        <h1>Ransomware Incident Monitor</h1>
+        <p>Watching <code>{{ watched }}</code></p>
+      </div>
+      <div class="connection-info">
+        <p id="connection" class="connection" role="status" tabindex="-1">Connecting to monitor…</p>
+        <p id="last-update" class="last-update"></p>
+        <button id="status-retry" type="button" hidden>Retry connection</button>
+      </div>
+    </header>
+    <noscript><p>Enable JavaScript to see live updates.</p></noscript>
+    <section class="metrics" aria-label="Current assessment">
+      <div class="panel"><span>Current risk</span><strong id="risk">—</strong></div>
+      <div class="panel"><span>Score</span><strong id="score">—</strong></div>
+      <div class="panel"><span>Files written</span><strong id="writes">—</strong></div>
+      <div class="panel"><span>Files renamed</span><strong id="renames">—</strong></div>
+      <div class="panel"><span>Entropy increases</span><strong id="entropy">—</strong></div>
+    </section>
+    <section class="panel" aria-labelledby="activity-title">
+      <h2 id="activity-title">Recent activity</h2>
+      <p>Recorded events over the last minute</p>
+      <div id="graph" class="graph" role="img" aria-label="Waiting for activity data"></div>
+      <div class="graph-labels"><span>1 minute ago</span><span>Now</span></div>
+      <ul class="legend">
+        <li><span class="writes"></span>Writes</li>
+        <li><span class="renames"></span>Renames</li>
+        <li><span class="deletes"></span>Deletes</li>
+      </ul>
+      <p id="activity-empty" hidden>No events in the last minute.</p>
+    </section>
+    <section class="panel incidents" aria-labelledby="incidents-title">
+      <h2 id="incidents-title" tabindex="-1">Incidents</h2>
+      <div id="incident-list"><p>Waiting for incident history…</p></div>
+      <div id="incident-detail" hidden>
+        <div class="incident-tools">
+          <p id="incident-message" role="status"></p>
+          <button id="incident-retry" type="button" hidden>Retry incident</button>
+          <button id="incident-close" type="button">Close details</button>
+        </div>
+        <div id="incident-content"></div>
+      </div>
+    </section>
+    <div class="history-grid">
+      <section class="panel" aria-labelledby="events-title">
+        <h2 id="events-title">Event history</h2>
+        <div id="events"><p>Waiting for event history…</p></div>
+      </section>
+      <section class="panel" aria-labelledby="alerts-title">
+        <h2 id="alerts-title">Recent alerts</h2>
+        <div id="alerts"><p>Waiting for alerts…</p></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
