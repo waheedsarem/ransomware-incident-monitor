@@ -25,4 +25,21 @@ The monitor calls the canary checker before scoring and passes the enriched even
 
 Event kinds are `created`, `modified`, `renamed`, and `deleted`. The path and optional rename destination are relative to the watched directory and use forward slashes. The timestamp is Unix time in seconds. File identity, entropy readings, and canary evidence are optional. The assessment includes the risk level, score, distinct-file counts, and triggered signals. Use `dataclasses.asdict` to convert records to serializable dictionaries.
 
-The first milestone publishes the event interface. Later detector milestones fill in scoring, entropy sampling, and file identity. Canary policy, database persistence, incidents, and the web entry point belong to the other modules.
+Pass `rules=Rules.load(path)` to the monitor to use a JSON rules configuration. The detector preserves file identity and the previous entropy sample across an observed rename within the same folder tree. The identity is scoped to the monitor session. An existing-file rewrite followed by a rename contributes an extra signal. Canary policy, database persistence, incidents, and the web entry point belong to the other modules.
+
+## Test the detector module on Windows
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+## Write a baseline configuration
+
+```powershell
+New-Item -ItemType Directory -Force demo-sandbox | Out-Null
+.\.venv\Scripts\python.exe -m detector.calibrate --watch .\demo-sandbox --duration 60 --output .\baseline-rules.json
+```
+
+Use the watched folder normally during the recording. Calibration counts distinct files in complete, nonoverlapping windows and measures writes and renames separately. With at least five active windows for a signal, it adds 20% headroom (at least two files) above the observed 95th percentile and keeps the starting threshold as a floor. Sparse activity keeps the starting threshold. Pass a fresh output path when repeating calibration.
