@@ -8,7 +8,7 @@
   <script defer src="{{ url_for('static', filename='dashboard.js') }}"></script>
 </head>
 <body>
-  <main data-status-url="{{ url_for('status') }}">
+  <main data-status-url="{{ url_for('status') }}" data-incident-url="{{ url_for('incident', incident_id=0) }}">
     <header>
       <div>
         <h1>Ransomware Incident Monitor</h1>
@@ -35,6 +35,11 @@
         <li><span class="deletes"></span>Deletes</li>
       </ul>
       <p id="activity-empty" hidden>No events in the last minute.</p>
+    </section>
+    <section class="panel incidents" aria-labelledby="incidents-title">
+      <h2 id="incidents-title">Incidents</h2>
+      <div id="incident-list"><p>Waiting for incident history…</p></div>
+      <div id="incident-detail" hidden></div>
     </section>
     <div class="history-grid">
       <section class="panel" aria-labelledby="events-title">

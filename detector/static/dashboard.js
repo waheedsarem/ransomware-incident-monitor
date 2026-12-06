@@ -1,6 +1,7 @@
 "use strict";
 
 const byId = (id) => document.getElementById(id);
+const dashboard = document.querySelector("main");
 const riskNames = { normal: "Normal", suspicious: "Suspicious", high: "High risk" };
 const localTime = (seconds) => new Date(seconds * 1000).toLocaleTimeString();
 
@@ -75,6 +76,50 @@ function signalList(signals) {
   return list;
 }
 
+function renderIncidents(incidents) {
+  const list = byId("incident-list");
+  const snapshot = JSON.stringify(incidents);
+  if (list.dataset.snapshot === snapshot) return;
+  list.dataset.snapshot = snapshot;
+  const buttons = element("div", undefined, "incident-picker");
+  for (const incident of incidents) {
+    const state = incident.closed_at === null ? "Open" : "Closed";
+    const button = element("button", `#${incident.id} · ${riskNames[incident.peak_level]} · ${state}`);
+    button.type = "button";
+    button.addEventListener("click", () => showIncident(incident.id));
+    buttons.append(button);
+  }
+  list.replaceChildren(incidents.length ? buttons : element("p", "No incidents recorded yet."));
+}
+
+async function showIncident(id) {
+  const detail = byId("incident-detail");
+  detail.hidden = false;
+  detail.dataset.id = id;
+  detail.replaceChildren(element("p", "Loading incident…"));
+  try {
+    const response = await fetch(dashboard.dataset.incidentUrl.replace(/0$/, id), {
+      cache: "no-store", signal: AbortSignal.timeout(3500),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const incident = await response.json();
+    if (detail.dataset.id !== String(id)) return;
+    const title = element("h3", `Incident #${id} · ${riskNames[incident.peak_level]} · ${incident.peak_score} points`);
+    const opened = new Date(incident.started_at * 1000).toLocaleString();
+    const closed = incident.closed_at === null ? "Still open" : `Closed ${new Date(incident.closed_at * 1000).toLocaleString()}`;
+    detail.replaceChildren(title, element("p", `Started ${opened} · ${closed}`), signalList(incident.signals));
+    if (incident.truncated) detail.append(element("p", "Showing the latest 200 events in this incident."));
+    for (const file of incident.files) {
+      const latest = file.events.at(-1);
+      const group = element("details");
+      group.append(element("summary", latest.destination || latest.path), eventTable(file.events));
+      detail.append(group);
+    }
+  } catch {
+    if (detail.dataset.id === String(id)) detail.replaceChildren(element("p", "Unable to load this incident."));
+  }
+}
+
 function renderStatus(data) {
   const assessment = data.assessment;
   byId("risk").textContent = riskNames[assessment.level];
@@ -93,6 +138,7 @@ function renderStatus(data) {
     return card;
   });
   byId("alerts").replaceChildren(...(alerts.length ? alerts : [element("p", "No alerts recorded yet.")]));
+  renderIncidents(data.incidents);
 }
 
 function setConnection(state, caption) {
@@ -103,7 +149,7 @@ function setConnection(state, caption) {
 
 async function refresh() {
   try {
-    const response = await fetch(document.querySelector("main").dataset.statusUrl, {
+    const response = await fetch(dashboard.dataset.statusUrl, {
       cache: "no-store", signal: AbortSignal.timeout(3500),
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);

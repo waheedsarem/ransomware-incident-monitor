@@ -1,8 +1,12 @@
 """Start the local dashboard and file observer together."""
 
 import argparse
+import logging
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
+from threading import Event, Thread
+from time import time
 
 from werkzeug.serving import make_server
 
@@ -12,6 +16,28 @@ from .storage import History
 from .web import create_app
 
 HOST = "127.0.0.1"
+
+
+@contextmanager
+def track_quiet_periods(monitor: Monitor, history: History, window_seconds: float):
+    stop = Event()
+
+    def check():
+        while not stop.wait(min(0.25, window_seconds)):
+            observed_at = time()
+            if monitor.status().level == "normal":
+                try:
+                    history.close_idle_incident(observed_at)
+                except sqlite3.Error:
+                    logging.exception("Could not close the idle incident")
+
+    worker = Thread(target=check, name="incident-closure", daemon=True)
+    worker.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        worker.join()
 
 
 def main() -> None:
@@ -31,7 +57,7 @@ def main() -> None:
     except (OSError, TypeError, ValueError) as error:
         parser.error(f"Could not load --rules {args.rules}: {error}")
     try:
-        history = History(args.database, args.watch)
+        history = History(args.database, args.watch, window_seconds=rules.window_seconds)
     except (OSError, ValueError, sqlite3.Error) as error:
         parser.error(f"Could not open --database {args.database}: {error}")
     try:
@@ -41,10 +67,12 @@ def main() -> None:
             server = make_server(HOST, args.port, app, threaded=True)
         except (OSError, SystemExit):
             parser.error(f"Could not listen on {HOST}:{args.port}. If the port is busy, use --port 5051.")
-        with server, monitor:
-            print(f"Monitoring {monitor.root} at http://{HOST}:{args.port}/", flush=True)
-            server.serve_forever()
-    except (OSError, ValueError, RuntimeError) as error:
+        with server:
+            history.close_previous_session()
+            with monitor, track_quiet_periods(monitor, history, rules.window_seconds):
+                print(f"Monitoring {monitor.root} at http://{HOST}:{args.port}/", flush=True)
+                server.serve_forever()
+    except (OSError, ValueError, RuntimeError, sqlite3.Error) as error:
         parser.error(f"Could not monitor {args.watch}: {error}")
 
 

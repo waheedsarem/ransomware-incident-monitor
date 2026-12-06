@@ -44,6 +44,16 @@ class DashboardTests(unittest.TestCase):
         self.assertFalse(self.client.get("/api/status").json["healthy"])
         self.assertEqual(self.client.post("/api/status").status_code, 405)
 
+    def test_incident_detail_returns_evidence_or_not_found(self):
+        self.history.record(Event(1, "modified", "draft.txt", file_id="draft"), Assessment("suspicious", 2))
+        incident, = self.client.get("/api/status").json["incidents"]
+        url = f"/api/incidents/{incident['id']}"
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["files"][0]["events"][0]["path"], "draft.txt")
+        self.assertEqual(self.client.post(url).status_code, 405)
+        self.assertEqual(self.client.get("/api/incidents/999").status_code, 404)
+
     def test_activity_and_event_history_update_after_a_real_file_change(self):
         with self.monitor:
             self.assertFalse(self.client.get("/api/status").json["events"])

@@ -29,6 +29,16 @@ def create_app(monitor: Monitor, history: History) -> Flask:
             watched=str(monitor.root), healthy=monitor.healthy, error=monitor.error,
             assessment=asdict(monitor.status()), events=history.recent_events(),
             alerts=history.recent_alerts(), activity=history.recent_activity(time()),
+            incidents=history.recent_incidents(),
         )
+
+    @app.get("/api/incidents/<int:incident_id>")
+    def incident(incident_id):
+        if incident_id > 2**63 - 1:
+            return jsonify(error="Incident not found."), 404
+        details = history.incident(incident_id)
+        if details is None:
+            return jsonify(error="Incident not found."), 404
+        return jsonify(details)
 
     return app

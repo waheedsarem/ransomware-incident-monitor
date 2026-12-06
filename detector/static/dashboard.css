@@ -46,6 +46,14 @@ td:first-child { white-space: nowrap; }
 .signals { padding-left: 1.15rem; margin: .3rem 0; }
 .signals li + li { margin-top: .4rem; }
 .files { display: block; color: var(--muted); }
+.incidents { margin-top: .75rem; }
+.incident-picker { display: flex; flex-wrap: wrap; gap: .5rem; }
+button { font: inherit; color: inherit; padding: .45rem .65rem; border: 1px solid var(--line); border-radius: .35rem; background: #111821; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+#incident-detail { padding-top: .8rem; margin-top: .8rem; border-top: 1px solid var(--line); }
+#incident-detail details { padding: .5rem 0; border-bottom: 1px solid var(--line); }
+summary { cursor: pointer; overflow-wrap: anywhere; }
 
 @media (max-width: 48rem) {
   .history-grid { grid-template-columns: 1fr; }
